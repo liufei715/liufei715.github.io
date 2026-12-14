@@ -688,6 +688,8 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
   pointer-events: none;
 }
 
+.chapter-foreground { display: none; }
+[data-motion] .chapter-foreground,
 [data-motion] .chapter-film,
 [data-motion] .chapter-preview {
   position: absolute;
@@ -722,16 +724,10 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
   pointer-events: none;
 }
 
-[data-motion] .chapter-film::after {
-  content: "";
-  position: absolute;
-  left: var(--chapter-screen-x);
-  top: var(--chapter-screen-y);
-  width: var(--chapter-screen-width);
-  height: var(--chapter-screen-height);
-  border-radius: 4px;
-  opacity: var(--chapter-screen-alpha, 0);
-  background: #0d0e10;
+[data-motion] .chapter-foreground {
+  display: block;
+  z-index: 2;
+  opacity: 0;
   pointer-events: none;
 }
 
@@ -743,6 +739,8 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
 }
 
 [data-motion] .chapter-preview img {
+  transform: var(--chapter-crop, none);
+  transform-origin: left top;
   width: 100%;
   height: 100%;
   max-height: none;
@@ -1176,6 +1174,8 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
   white-space: nowrap;
 }
 
+.work-card-copy .work-card-delivery { white-space: normal; text-wrap: balance; }
+
 .work-card-arrow {
   position: absolute;
   inset: auto clamp(6px, 1.35vw, 20px) clamp(6px, 1.35vw, 20px) auto;
@@ -1304,6 +1304,14 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
 .case-overview { display: grid; gap: 7px; justify-items: start; }
 .case-overview p { font-size: clamp(15px, 1.45vw, 19px); line-height: 1.7; }
 .case-overview .case-role { color: var(--muted); font-size: 14px; }
+.case-contribution { margin-block: 6px; }
+.case-contribution h2 {
+  margin: 0 0 6px;
+  color: var(--amber);
+  font: 600 1rem/1.45 var(--font-body);
+  letter-spacing: 0;
+}
+.case-contribution p { font-size: 1rem; }
 .case-overview .action { color: var(--amber); }
 .case-overview .action:hover { text-decoration: underline; text-underline-offset: .3em; }
 .case-contents { margin-top: clamp(16px, 2.4vw, 34px); }

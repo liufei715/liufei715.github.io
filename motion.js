@@ -294,6 +294,20 @@ for (const section of document.querySelectorAll('[data-scroll-scene="wall"]')) {
   if (poster.complete) updatePoster();
 }
 
+// Map a CSS rectangle onto the photographed screen, including its perspective.
+function screenTransform([[x0,y0],[x1,y1],[x2,y2],[x3,y3]], width, height) {
+  const dx1 = x1-x2, dx2 = x3-x2, dy1 = y1-y2, dy2 = y3-y2;
+  const dx = x0-x1+x2-x3, dy = y0-y1+y2-y3;
+  const determinant = dx1*dy2 - dx2*dy1;
+  const g = (dx*dy2 - dx2*dy) / determinant;
+  const h = (dx1*dy - dx*dy1) / determinant;
+  return `matrix3d(${[
+    (x1-x0+g*x1)/width, (y1-y0+g*y1)/width, 0, g/width,
+    (x3-x0+h*x3)/height, (y3-y0+h*y3)/height, 0, h/height,
+    0, 0, 1, 0, x0, y0, 0, 1
+  ].join(',')})`;
+}
+
 const projectScenes = [...document.querySelectorAll('.chapter-sequence')].map(section => {
   const film = section.querySelector('.chapter-film');
   const poster = film.querySelector('img');
@@ -302,11 +316,9 @@ const projectScenes = [...document.querySelectorAll('.chapter-sequence')].map(se
   const preview = section.querySelector('.chapter-preview');
   const photo = preview.querySelector('img');
   const stage = section.querySelector('.chapter-stage');
-  const [screenX, screenY, screenWidth, screenHeight] = section.dataset.screen.split(',').map(Number);
-  film.style.setProperty('--chapter-screen-x', `${screenX * 100}%`);
-  film.style.setProperty('--chapter-screen-y', `${screenY * 100}%`);
-  film.style.setProperty('--chapter-screen-width', `${screenWidth * 100}%`);
-  film.style.setProperty('--chapter-screen-height', `${screenHeight * 100}%`);
+  const corners = section.dataset.corners.split(' ').map(pair => pair.split(',').map(Number));
+  const radius = Number(section.dataset.radius);
+  const foreground = section.querySelector('.chapter-foreground');
   const ratio = Number(section.dataset.sceneRatio);
   stage.style.setProperty('--chapter-ratio', ratio);
   const handoffTime = Number(video?.dataset.handoffTime);
@@ -398,8 +410,7 @@ const projectScenes = [...document.querySelectorAll('.chapter-sequence')].map(se
     const hasPoster = poster.complete && poster.naturalWidth > 0;
     const hasPhoto = photo.complete && photo.naturalWidth > 0;
     const stillFallback = !hasPoster && !hasTail && !playingFrame;
-    const revealStart = video ? 0.47 : 0.17;
-    const reveal = hasPhoto ? blend(revealStart, video ? 0.54 : 0.42, progress) : 0;
+    const reveal = hasPhoto ? blend(0.53, 0.575, progress) : 0;
 
     const frameWidth = Math.min(width - 2 * gutter, height * ratio);
     const frameHeight = frameWidth / ratio;
@@ -414,30 +425,37 @@ const projectScenes = [...document.querySelectorAll('.chapter-sequence')].map(se
     film.style.setProperty('--chapter-video-alpha', Number(playingFrame && !unavailable));
     film.style.setProperty('--chapter-tail-alpha', hasTail ? handoff : 0);
     film.style.setProperty('--chapter-nodes-alpha', blend(0, 0.3, progress) * (1 - shade));
-    // Darken the film's screen before revealing the artwork to avoid doubled text.
-    const screenShade = hasPhoto ? blend(revealStart - 0.08, revealStart, progress) : 0;
-    film.style.setProperty('--chapter-screen-alpha', screenShade);
     stage.style.setProperty('--chapter-shade', hasPhoto ? shade : 0);
 
     const photoRatio = photo.naturalWidth / photo.naturalHeight || 16 / 9;
     const fullWidth = Math.min(width, height * photoRatio);
     const fullHeight = fullWidth / photoRatio;
-    const previewWidth = lerp(sceneWidth * screenWidth, fullWidth, expand);
-    const previewHeight = lerp(sceneHeight * screenHeight, fullHeight, expand);
+    const fullX = (width - fullWidth) / 2;
     const fullY = (height - fullHeight) / 2;
-    // Fit the artwork into the moving screen with a uniform scale so text stays proportional.
-    const boxWidth = stillFallback ? fullWidth : previewWidth;
-    const boxHeight = stillFallback ? fullHeight : previewHeight;
-    const artworkScale = Math.min(boxWidth / fullWidth, boxHeight / fullHeight);
-    const artworkWidth = fullWidth * artworkScale;
-    const artworkHeight = fullHeight * artworkScale;
-    const boxX = stillFallback ? (width - fullWidth) / 2 : lerp(sceneX + sceneWidth * screenX, (width - fullWidth) / 2, expand);
-    const boxY = stillFallback ? fullY : lerp(sceneY + sceneHeight * screenY, fullY, expand);
-    place(preview, boxX + (boxWidth - artworkWidth) / 2, boxY + (boxHeight - artworkHeight) / 2,
-      artworkWidth, artworkHeight, 4 * (1 - expand), fullWidth, fullHeight);
+    // Only the matching end still has this aperture. On a failed still, reveal the full artwork.
+    const release = hasTail ? expand : 1;
+    const target = [[0,0],[1,0],[1,1],[0,1]];
+    const quad = corners.map(([x,y], i) => [
+      lerp(sceneX + x * sceneWidth, fullX + target[i][0] * fullWidth, release),
+      lerp(sceneY + y * sceneHeight, fullY + target[i][1] * fullHeight, release)
+    ]);
+    const edge = (a,b) => Math.hypot(quad[a][0]-quad[b][0], quad[a][1]-quad[b][1]);
+    const planeWidth = (edge(0,1) + edge(3,2)) / 2;
+    const planeHeight = (edge(0,3) + edge(1,2)) / 2;
+    const scale = Math.max(planeWidth / fullWidth, planeHeight / fullHeight);
+    const corner = sceneWidth * radius * (1 - release);
+    preview.style.setProperty('--chapter-base-width', `${fullWidth}px`);
+    preview.style.setProperty('--chapter-base-height', `${fullHeight}px`);
+    preview.style.setProperty('--chapter-radius', `${100*corner/planeWidth}% / ${100*corner/planeHeight}%`);
+    preview.style.setProperty('--chapter-transform', screenTransform(quad, fullWidth, fullHeight));
+    preview.style.setProperty('--chapter-crop', `scale(${scale*fullWidth/planeWidth}, ${scale*fullHeight/planeHeight})`);
     const alpha = stillFallback ? 1 : reveal;
     preview.style.setProperty('--chapter-preview-alpha', alpha);
     preview.style.setProperty('--chapter-preview-visibility', alpha > 0 ? 'visible' : 'hidden');
+    if (foreground) {
+      place(foreground, sceneX, sceneY, sceneWidth, sceneHeight, 0, frameWidth, frameHeight);
+      foreground.style.opacity = hasTail ? alpha * (1 - blend(0.58, 0.65, progress)) : 0;
+    }
     syncPlayback(bounds.top, viewHeight, progress);
   }
 
