@@ -87,14 +87,36 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
 .atelier-home > header nav a { font-weight: 600; }
 
 .home-cover {
+  --cover-height: max(320px, 100vh);
+  /* Fit the entire name between the navigation and the profile on short screens. */
+  --cover-width: min(100%, var(--cover-height) * 1.84, (var(--cover-height) - 166px) * 2.4);
+  --cover-shift: clamp(0px, 72px - var(--cover-height) * .084, 18px);
   --cover-top-shade: clamp(104px, 17vh, 142px);
   --cover-bottom-shade: clamp(146px, 22vh, 192px);
   --cover-bottom-stop: calc(var(--scene-gutter) + 64px);
   position: relative;
   isolation: isolate;
-  min-height: 100vh;
-  min-height: 100svh;
-  background: var(--scene-chrome);
+  min-height: var(--cover-height);
+  overflow: hidden;
+  /* The film occupies the central half-width of the extended studio still. */
+  background: var(--scene-chrome) url("media/atelier-surround.webp")
+    center calc(50% + var(--cover-shift)) / calc(2 * var(--cover-width)) auto no-repeat;
+}
+
+@supports (height: 100svh) {
+  .home-cover { --cover-height: max(320px, 100svh); }
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .home-cover { --cover-shift: clamp(-44px, 10vw - var(--cover-height) * .12, 0px); }
+}
+
+@media (max-width: 519px) {
+  .home-cover {
+    --cover-width: 100%;
+    --cover-shift: clamp(-44px, 10vw - var(--cover-height) * .12, -20px);
+    min-height: max(var(--cover-height), 340px + 23vw);
+  }
 }
 
 .home-cover::after {
@@ -110,10 +132,15 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
 
 .cover-frame {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: calc(50% + var(--cover-shift));
+  transform: translate(-50%, -50%);
+  width: var(--cover-width);
+  aspect-ratio: 16 / 9;
   display: grid;
   place-items: center;
-  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, black 6%, black 93%, transparent);
+  mask-image: linear-gradient(transparent, black 6%, black 93%, transparent);
 }
 
 .cover-poster, .cover-video {
@@ -121,11 +148,7 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-
-@media (max-aspect-ratio: 1/1) {
-  .cover-poster, .cover-video { object-position: 46% center; }
+  object-fit: contain;
 }
 
 .cover-video { visibility: hidden; pointer-events: none; }
@@ -1503,8 +1526,9 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
   grid-template-columns: auto var(--case-neighbor-image) minmax(0, 1fr);
 }
 .case-neighbor--prev > span { grid-area: 1 / 1; }
+.case-neighbor--next { grid-column: -2; }
 .case-neighbor:hover { border-color: var(--amber); }
-.case-neighbor img { aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; }
+.case-neighbor img { aspect-ratio: 16/9; object-fit: cover; object-position: left top; border-radius: 4px; }
 .case-neighbor small, .case-neighbor strong { display: block; }
 .case-neighbor strong { margin-top: 4px; overflow-wrap: anywhere; }
 .case-neighbor > span { color: var(--amber); }
@@ -1558,6 +1582,39 @@ header,footer{padding:0 var(--pad);display:flex;align-items:center;justify-conte
 
   .hero-identity span { font-size: 12px; }
   .hero-action { grid-column: 2; }
+}
+
+@media (min-width: 520px) and (max-height: 540px) {
+  .home-cover {
+    --cover-width: min(100%, (var(--cover-height) - 140px) * 2.7);
+    --cover-shift: calc(var(--cover-height) * .06);
+    --cover-bottom-shade: 108px;
+    --cover-bottom-stop: 50px;
+    --cover-top-shade: 82px;
+  }
+  .home-cover .hero-dock {
+    inset: auto 12px 10px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+  }
+  .hero-profile {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 8px;
+  }
+  .hero-profile .hero-identity {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 21px;
+  }
+  .hero-profile .hero-identity span { font-size: 11px; }
+  .resume-actions { margin-top: 0; gap: 2px; }
+  .resume-link { padding-inline: 6px; }
+  .home-cover .cover-next { grid-area: 1 / 2; }
+  .home-cover .hero-action { grid-area: 1 / 3; }
 }
 
 @media (max-width: 360px) {

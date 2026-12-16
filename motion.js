@@ -737,31 +737,30 @@ if (caseDirectory) {
   queueCaseDirectory();
 }
 
-const caseReturns = document.querySelectorAll('[data-return]');
-if (caseReturns.length) {
+const caseReturn = document.querySelector('[data-return]');
+if (caseReturn) {
   const params = new URLSearchParams(location.search);
   const source = params.get('from');
-  const fromHome = source === 'home';
-  const fromList = source === 'index';
-  const origin = params.get('origin');
-  const slug = origin && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(origin)
-    ? origin
-    : caseReturns[0].dataset.return;
-  const href = fromHome ? `index.html#chapter-${slug}` : fromList ? `work.html#work-${slug}` : 'work.html';
+  const homeNavigation = document.querySelector('template[data-home-navigation]');
+  const fromHome = source === 'home' && homeNavigation !== null;
+  const requestedOrigin = params.get('origin');
+  const published = (caseReturn.dataset.origins || caseReturn.dataset.return).split(' ');
+  const origin = (fromHome || source === 'index') && published.includes(requestedOrigin)
+    ? requestedOrigin
+    : caseReturn.dataset.return;
 
-  for (const link of caseReturns) {
-    link.href = href;
-    link.querySelector('[data-return-label]').textContent = fromHome ? '返回首页精选' : '返回作品列表';
+  if (fromHome) {
+    document.querySelector('.case-navigation')?.replaceWith(homeNavigation.content);
+    caseReturn.href = `index.html#chapter-${origin}`;
+    caseReturn.querySelector('[data-return-label]').textContent = '返回首页精选';
+  } else {
+    caseReturn.href = `work.html#work-${origin}`;
   }
 
+  // Keep the visitor's entry point when following several adjacent projects.
   for (const link of document.querySelectorAll('.case-neighbor')) {
     const url = new URL(link.href);
-    if (fromHome || fromList) {
-      url.searchParams.set('from', source);
-      url.searchParams.set('origin', slug);
-    } else {
-      url.search = '';
-    }
+    url.searchParams.set('origin', origin);
     link.href = url.href;
   }
 }
